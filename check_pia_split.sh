@@ -11,6 +11,11 @@ PIACTL_BIN="${PIACTL_BIN:-/opt/piavpn/bin/piactl}"
 PREFS_FILE="${PIA_PREFS_FILE:-/Library/Preferences/com.privateinternetaccess.vpn/settings.json}"
 STATE_FILE="${PIA_STATE_FILE:-$HOME/.pia_split_tunnel_state}"
 NOTIFY_WITH_OSASCRIPT="${PIA_NOTIFY_OSASCRIPT:-true}"
+LOG_DIR="${PIA_LOG_DIR:-$HOME/Library/Logs}"
+STDOUT_LOG="${PIA_STDOUT_LOG:-$LOG_DIR/pia-split-tunnel-monitor.log}"
+STDERR_LOG="${PIA_STDERR_LOG:-$LOG_DIR/pia-split-tunnel-monitor.err}"
+TRIM_LOGS="${PIA_TRIM_LOGS:-true}"
+LOG_MAX_BYTES="${PIA_LOG_MAX_BYTES:-262144}"
 
 notify_split_tunnel_off() {
   local message="PIA split tunnel appears to be DISABLED."
@@ -21,6 +26,41 @@ notify_split_tunnel_off() {
     printf '[NOTIFY] %s\n' "$message"
   fi
 }
+
+trim_log_file() {
+  local file="$1"
+  if [ ! -f "$file" ]; then
+    return
+  fi
+  local size
+  size=$(stat -f%z "$file" 2>/dev/null) || return
+  if [ "$size" -le "$LOG_MAX_BYTES" ]; then
+    return
+  fi
+  local tmp
+  tmp=$(mktemp)
+  if tail -c "$LOG_MAX_BYTES" "$file" >"$tmp"; then
+    mv "$tmp" "$file"
+  else
+    rm -f "$tmp"
+  fi
+}
+
+trim_logs_if_needed() {
+  if [ "$TRIM_LOGS" != "true" ]; then
+    return
+  fi
+  case "$LOG_MAX_BYTES" in
+    ''|*[!0-9]*) return ;;
+  esac
+  if [ "$LOG_MAX_BYTES" -le 0 ]; then
+    return
+  fi
+  trim_log_file "$STDOUT_LOG"
+  trim_log_file "$STDERR_LOG"
+}
+
+trim_logs_if_needed
 
 # Require jq
 if ! command -v jq >/dev/null 2>&1; then

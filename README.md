@@ -12,7 +12,7 @@ This repository packages a small utility that keeps an eye on Private Internet A
 ## Installing the watcher
 
 1. Clone or extract this repository anywhere under your user account.
-2. From the project root run `chmod +x setup.sh uninstall.sh check_pia_split.sh test_run.sh` once if needed.
+2. From the project root run `chmod +x setup.sh uninstall.sh update.sh check_pia_split.sh test_run.sh` once if needed.
 3. Execute the installer:
 
    ```bash
@@ -40,6 +40,16 @@ If you ever want to remove the watcher while keeping PIA installed, run the unin
 
 It unloads and deletes the LaunchAgent plist, removes `/usr/local/bin/check_pia_split.sh`, deletes the state file, and clears the default log files. The script prompts for sudo when removing the binary. Afterward you can run `launchctl list | grep pia-split-tunnel-monitor` to confirm the agent is gone.
 
+## Updating
+
+After pulling new code from this repository, refresh the installed watcher with:
+
+```bash
+./update.sh
+```
+
+The updater copies the latest `check_pia_split.sh` into `/usr/local/bin`, rewrites the embedded `piactl` path if needed, and reloads the LaunchAgent so it runs the new version without touching your existing plist or logs.
+
 ## Test run
 
 Want to see what happens before touching your real PIA install? Run the harness:
@@ -49,6 +59,21 @@ Want to see what happens before touching your real PIA install? Run the harness:
 ```
 
 It feeds `check_pia_split.sh` a temporary settings file, stores state under a temp directory, and echoes the notification text instead of invoking macOS Notification Center. The script walks through an initial enabled state, a disabled state, and recovery so you can watch the transitions and exit codes.
+
+## Checking status
+
+* Confirm the LaunchAgent is loaded: `launchctl list | grep pia-split-tunnel-monitor`. A line with the label indicates macOS will keep the checker running after every reboot.
+* Inspect the logs in `~/Library/Logs/pia-split-tunnel-monitor.log` and `.err` for any output. Healthy runs are usually silent, so any new lines typically point to a configuration issue.
+* Manually run `/usr/local/bin/check_pia_split.sh` (or `./test_run.sh`) to trigger the logic on demand. Toggle split tunneling off in the PIA app and you should see a notification the next time the checker runs.
+
+## Log maintenance
+
+The LaunchAgent writes stdout and stderr to `~/Library/Logs/pia-split-tunnel-monitor.log` and `.err`. The checker automatically trims each file to 256 KiB on every run so they do not grow without bound. Tune or disable the behavior by exporting:
+
+* `PIA_LOG_MAX_BYTES=<bytes>` to set a custom size cap (default 262144 bytes).
+* `PIA_TRIM_LOGS=false` if you prefer to handle truncation yourself.
+
+You can also override the log paths with `PIA_STDOUT_LOG` and `PIA_STDERR_LOG` if you edit the LaunchAgent accordingly.
 
 ## Troubleshooting tips
 
